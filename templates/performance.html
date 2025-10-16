@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+
+{% block title %}Performance Comparison - Parallel Indexing System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1><i class="fas fa-tachometer-alt me-2"></i>Performance Comparison</h1>
+        <p class="lead">Compare B-Tree vs Hash Index performance</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5><i class="fas fa-cog me-2"></i>Test Configuration</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Operation Type</label>
+                    <select id="operation-type" class="form-select">
+                        <option value="insert">Insert Operations</option>
+                        <option value="read">Read Operations</option>
+                        <option value="range">Range Queries</option>
+                    </select>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Data Size</label>
+                    <input type="number" id="data-size" class="form-control" value="1000" min="100" max="10000">
+                </div>
+                
+                <button class="btn btn-success w-100" onclick="runPerformanceTest()">
+                    <i class="fas fa-play me-2"></i>Run Performance Test
+                </button>
+                
+                <div class="mt-3">
+                    <h6>Test Description</h6>
+                    <div id="test-description">
+                        <p class="small text-muted">Select an operation type to see test details</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-info text-white">
+                <h5><i class="fas fa-chart-line me-2"></i>Results</h5>
+            </div>
+            <div class="card-body">
+                <div id="performance-results">
+                    <p class="text-muted">Run a test to see results</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5><i class="fas fa-chart-bar me-2"></i>Performance Charts</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="performance-chart" width="400" height="200"></canvas>
+            </div>
+        </div>
+        
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-warning text-dark">
+                        <h5><i class="fas fa-tree me-2"></i>B-Tree Characteristics</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item">
+                                <strong>Time Complexity:</strong> O(log n)
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Best For:</strong> Range queries, ordered data
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Memory:</strong> Moderate overhead
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Concurrency:</strong> Fine-grained node locking
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-danger text-white">
+                        <h5><i class="fas fa-bolt me-2"></i>Hash Index Characteristics</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item">
+                                <strong>Time Complexity:</strong> O(1) average
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Best For:</strong> Point lookups
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Memory:</strong> Depends on load factor
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Concurrency:</strong> Bucket-level locking
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5><i class="fas fa-lightbulb me-2"></i>Performance Insights</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>When to use B-Tree:</h6>
+                        <ul>
+                            <li>Range queries are frequent</li>
+                            <li>Data needs to be ordered</li>
+                            <li>Memory is not a constraint</li>
+                            <li>Workload has good locality</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>When to use Hash Index:</h6>
+                        <ul>
+                            <li>Primarily point lookups</li>
+                            <li>Memory efficiency is important</li>
+                            <li>Order doesn't matter</li>
+                            <li>Fast individual lookups needed</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let performanceChart = null;
+    
+    // Update test description based on selected operation
+    document.getElementById('operation-type').addEventListener('change', updateTestDescription);
+    
+    function updateTestDescription() {
+        const operation = document.getElementById('operation-type').value;
+        let description = '';
+        
+        switch(operation) {
+            case 'insert':
+                description = 'Measures the time taken to insert multiple key-value pairs into each index type.';
+                break;
+            case 'read':
+                description = 'Measures the time taken to perform multiple random lookups in each index type.';
+                break;
+            case 'range':
+                description = 'Measures the time taken to perform range queries on each index type.';
+                break;
+        }
+        
+        document.getElementById('test-description').innerHTML = `<p class="small">${description}</p>`;
+    }
+    
+    // Initialize description
+    updateTestDescription();
+    
+    function runPerformanceTest() {
+        const operation = document.getElementById('operation-type').value;
+        const dataSize = parseInt(document.getElementById('data-size').value);
+        
+        if (isNaN(dataSize) || dataSize < 100) {
+            alert('Please enter a valid data size (minimum 100)');
+            return;
+        }
+        
+        // Show loading state
+        document.getElementById('performance-results').innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Running performance test...</p>
+            </div>
+        `;
+        
+        fetch('/api/performance/compare', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                operation: operation,
+                data_size: dataSize
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayPerformanceResults(data);
+                updatePerformanceChart(data);
+            } else {
+                document.getElementById('performance-results').innerHTML = `
+                    <div class="alert alert-danger">Error: ${data.message}</div>
+                `;
+            }
+        })
+        .catch(error => {
+            document.getElementById('performance-results').innerHTML = `
+                <div class="alert alert-danger">Error running test: ${error.message}</div>
+            `;
+        });
+    }
+    
+    function displayPerformanceResults(data) {
+        const results = data.results;
+        const btree = results.btree;
+        const hash = results.hash;
+        
+        let resultsHtml = `
+            <div class="performance-summary">
+                <h6>Test Summary</h6>
+                <p><strong>Operation:</strong> ${data.operation}</p>
+                <p><strong>Data Size:</strong> ${data.data_size}</p>
+            </div>
+            <hr>
+            <div class="row">
+                <div class="col-6">
+                    <div class="card bg-light">
+                        <div class="card-body text-center">
+                            <h5 class="card-title text-primary">B-Tree</h5>
+                            <p class="card-text">
+                                <strong>Time:</strong> ${btree.time.toFixed(4)}s<br>
+                                <strong>Ops/sec:</strong> ${btree.ops_per_sec ? btree.ops_per_sec.toFixed(2) : 'N/A'}<br>
+                                ${btree.results_count ? `<strong>Results:</strong> ${btree.results_count}` : ''}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="card bg-light">
+                        <div class="card-body text-center">
+                            <h5 class="card-title text-warning">Hash Index</h5>
+                            <p class="card-text">
+                                <strong>Time:</strong> ${hash.time.toFixed(4)}s<br>
+                                <strong>Ops/sec:</strong> ${hash.ops_per_sec ? hash.ops_per_sec.toFixed(2) : 'N/A'}<br>
+                                ${hash.results_count ? `<strong>Results:</strong> ${hash.results_count}` : ''}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Calculate winner
+        let winner = '';
+        if (btree.time < hash.time) {
+            const improvement = ((hash.time - btree.time) / hash.time * 100).toFixed(1);
+            winner = `<div class="alert alert-success mt-2">B-Tree is ${improvement}% faster</div>`;
+        } else {
+            const improvement = ((btree.time - hash.time) / btree.time * 100).toFixed(1);
+            winner = `<div class="alert alert-warning mt-2">Hash Index is ${improvement}% faster</div>`;
+        }
+        
+        resultsHtml += winner;
+        document.getElementById('performance-results').innerHTML = resultsHtml;
+    }
+    
+    function updatePerformanceChart(data) {
+        const ctx = document.getElementById('performance-chart').getContext('2d');
+        const results = data.results;
+        
+        if (performanceChart) {
+            performanceChart.destroy();
+        }
+        
+        const labels = ['B-Tree', 'Hash Index'];
+        const times = [results.btree.time, results.hash.time];
+        
+        performanceChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: `Execution Time (seconds) - ${data.operation}`,
+                    data: times,
+                    backgroundColor: [
+                        'rgba(54, 162, 235, 0.8)',
+                        'rgba(255, 206, 86, 0.8)'
+                    ],
+                    borderColor: [
+                        'rgba(54, 162, 235, 1)',
+                        'rgba(255, 206, 86, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Time (seconds)'
+                        }
+                    }
+                }
+            }
+        });
+    }
+</script>
+
+<style>
+.performance-summary {
+    background: #f8f9fa;
+    padding: 10px;
+    border-radius: 5px;
+    margin-bottom: 15px;
+}
+
+.card.bg-light {
+    border: 2px solid transparent;
+}
+
+.card.bg-light:hover {
+    border-color: #007bff;
+}
+</style>
+{% endblock %}

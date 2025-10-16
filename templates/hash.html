@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+
+{% block title %}Hash Index Demo - Parallel Indexing System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1><i class="fas fa-bolt me-2"></i>Hash Index Demo</h1>
+        <p class="lead">Interactive Hash Index visualization and operations</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-warning text-dark">
+                <h5><i class="fas fa-cog me-2"></i>Index Management</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Create Hash Index</label>
+                    <div class="input-group">
+                        <input type="text" id="hash-name" class="form-control" placeholder="Index name" value="my_hash">
+                        <button class="btn btn-warning" onclick="createHashIndex()">Create</button>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Initial Size</label>
+                    <input type="number" id="hash-size" class="form-control" value="16" min="8" max="256">
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Load Factor</label>
+                    <input type="number" id="hash-load-factor" class="form-control" value="0.75" min="0.1" max="0.9" step="0.05">
+                </div>
+                
+                <div id="hash-controls" style="display: none;">
+                    <hr>
+                    <h6>Data Operations</h6>
+                    <div class="mb-2">
+                        <input type="number" id="hash-insert-key" class="form-control mb-2" placeholder="Key">
+                        <input type="text" id="hash-insert-value" class="form-control mb-2" placeholder="Value">
+                        <button class="btn btn-primary w-100" onclick="insertHashData()">Insert</button>
+                    </div>
+                    
+                    <div class="mb-2">
+                        <input type="number" id="hash-search-key" class="form-control mb-2" placeholder="Search key">
+                        <button class="btn btn-info w-100" onclick="searchHashData()">Search</button>
+                    </div>
+                    
+                    <div class="mb-2">
+                        <input type="number" id="hash-delete-key" class="form-control mb-2" placeholder="Delete key">
+                        <button class="btn btn-danger w-100" onclick="deleteHashData()">Delete</button>
+                    </div>
+                    
+                    <button class="btn btn-outline-secondary w-100 mt-2" onclick="visualizeHashIndex()">
+                        <i class="fas fa-eye me-2"></i>Visualize
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-info text-white">
+                <h5><i class="fas fa-chart-bar me-2"></i>Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div id="hash-stats">
+                    <p class="text-muted">No active Hash index</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5><i class="fas fa-project-diagram me-2"></i>Hash Index Visualization</h5>
+            </div>
+            <div class="card-body">
+                <div id="hash-visualization-area" style="min-height: 500px; border: 1px solid #ddd; border-radius: 5px; padding: 20px;">
+                    <div class="text-center text-muted mt-5">
+                        <i class="fas fa-bolt fa-3x mb-3"></i>
+                        <p>Create a Hash index to see the visualization</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-secondary text-white">
+                <h5><i class="fas fa-list me-2"></i>Operation Results</h5>
+            </div>
+            <div class="card-body">
+                <div id="hash-operation-results" style="max-height: 200px; overflow-y: auto;">
+                    <p class="text-muted">Operation results will appear here</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentHashName = null;
+    
+    function createHashIndex() {
+        const name = document.getElementById('hash-name').value;
+        const size = parseInt(document.getElementById('hash-size').value);
+        const loadFactor = parseFloat(document.getElementById('hash-load-factor').value);
+        
+        if (!name) {
+            alert('Please enter an index name');
+            return;
+        }
+        
+        fetch('/api/index/create', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                name: name,
+                type: 'hash',
+                params: {
+                    initial_size: size,
+                    load_factor: loadFactor
+                }
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                currentHashName = name;
+                document.getElementById('hash-controls').style.display = 'block';
+                updateHashStats();
+                addHashOperationResult('success', `Hash index "${name}" created with size ${size} and load factor ${loadFactor}`);
+            } else {
+                addHashOperationResult('error', data.message);
+            }
+        })
+        .catch(error => {
+            addHashOperationResult('error', 'Error creating index: ' + error.message);
+        });
+    }
+    
+    function insertHashData() {
+        if (!currentHashName) {
+            alert('Please create a Hash index first');
+            return;
+        }
+        
+        const key = parseInt(document.getElementById('hash-insert-key').value);
+        const value = document.getElementById('hash-insert-value').value;
+        
+        if (isNaN(key) || !value) {
+            alert('Please enter valid key and value');
+            return;
+        }
+        
+        fetch(`/api/index/${currentHashName}/insert`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({key: key, value: value})
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                addHashOperationResult('success', `Inserted key ${key} with value "${value}"`);
+                updateHashStats();
+                visualizeHashIndex();
+            } else {
+                addHashOperationResult('error', data.message);
+            }
+        })
+        .catch(error => {
+            addHashOperationResult('error', 'Error inserting data: ' + error.message);
+        });
+    }
+    
+    function searchHashData() {
+        if (!currentHashName) {
+            alert('Please create a Hash index first');
+            return;
+        }
+        
+        const key = parseInt(document.getElementById('hash-search-key').value);
+        
+        if (isNaN(key)) {
+            alert('Please enter a valid key');
+            return;
+        }
+        
+        fetch(`/api/index/${currentHashName}/get`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({key: key})
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                if (data.value) {
+                    addHashOperationResult('success', `Found key ${key}: ${JSON.stringify(data.value)}`);
+                } else {
+                    addHashOperationResult('warning', `Key ${key} not found`);
+                }
+                updateHashStats();
+            } else {
+                addHashOperationResult('error', data.message);
+            }
+        })
+        .catch(error => {
+            addHashOperationResult('error', 'Error searching data: ' + error.message);
+        });
+    }
+    
+    function visualizeHashIndex() {
+        if (!currentHashName) {
+            alert('Please create a Hash index first');
+            return;
+        }
+        
+        fetch(`/api/index/${currentHashName}/visualize`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    renderHashVisualization(data.visualization);
+                } else {
+                    addHashOperationResult('error', data.message);
+                }
+            })
+            .catch(error => {
+                addHashOperationResult('error', 'Error visualizing Hash index: ' + error.message);
+            });
+    }
+    
+    function renderHashVisualization(visualization) {
+        const container = document.getElementById('hash-visualization-area');
+        
+        if (visualization.type === 'hash') {
+            let html = `<h5>Hash Table Structure</h5>`;
+            html += `<div class="hash-info mb-3">
+                        <strong>Size:</strong> ${visualization.size} | 
+                        <strong>Load Factor:</strong> ${visualization.load_factor} | 
+                        <strong>Current Load:</strong> ${(visualization.current_load * 100).toFixed(1)}% |
+                        <strong>Max Chain:</strong> ${visualization.max_chain_length} |
+                        <strong>Avg Chain:</strong> ${visualization.average_chain_length.toFixed(2)}
+                    </div>`;
+            
+            html += `<div class="hash-table">`;
+            
+            visualization.buckets.forEach(bucket => {
+                const loadPercent = (bucket.chain_length / visualization.max_chain_length) * 100;
+                html += `<div class="hash-bucket ${bucket.is_collision ? 'collision' : ''}">
+                            <div class="bucket-header">
+                                Bucket ${bucket.bucket_index}
+                                <span class="badge bg-${bucket.chain_length > 0 ? 'primary' : 'secondary'}">${bucket.chain_length}</span>
+                            </div>`;
+                
+                if (bucket.chain_length > 0) {
+                    html += `<div class="bucket-chain">`;
+                    if (bucket.keys.length > 0) {
+                        html += `<small>Keys: ${bucket.keys.join(', ')}${bucket.chain_length > 5 ? '...' : ''}</small>`;
+                    }
+                    html += `</div>`;
+                }
+                
+                html += `</div>`;
+            });
+            
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+    }
+    
+    function updateHashStats() {
+        if (!currentHashName) return;
+        
+        fetch('/api/index/list')
+            .then(response => response.json())
+            .then(data => {
+                const stats = data.stats[currentHashName];
+                if (stats) {
+                    const statsHtml = `
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <strong>Size:</strong> ${stats.size || 0}
+                            </div>
+                            <div class="stat-item">
+                                <strong>Inserts:</strong> ${stats.inserts || 0}
+                            </div>
+                            <div class="stat-item">
+                                <strong>Reads:</strong> ${stats.reads || 0}
+                            </div>
+                            <div class="stat-item">
+                                <strong>Deletes:</strong> ${stats.deletes || 0}
+                            </div>
+                            <div class="stat-item">
+                                <strong>Lock Wait Time:</strong> ${(stats.lock_wait_time || 0).toFixed(4)}s
+                            </div>
+                            <div class="stat-item">
+                                <strong>Operation Time:</strong> ${(stats.operation_time || 0).toFixed(4)}s
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('hash-stats').innerHTML = statsHtml;
+                }
+            });
+    }
+    
+    function addHashOperationResult(type, message) {
+        const results = document.getElementById('hash-operation-results');
+        const alertClass = type === 'success' ? 'alert-success' : 
+                          type === 'error' ? 'alert-danger' : 'alert-warning';
+        
+        const resultHtml = `
+            <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                <small>${new Date().toLocaleTimeString()}: ${message}</small>
+                <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+        
+        results.innerHTML = resultHtml + results.innerHTML;
+    }
+</script>
+
+<style>
+.hash-table {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.hash-bucket {
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    padding: 10px;
+    background: #f8f9fa;
+    text-align: center;
+}
+
+.hash-bucket.collision {
+    border-color: #dc3545;
+    background: #f8d7da;
+}
+
+.bucket-header {
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.bucket-chain {
+    font-size: 0.8em;
+    color: #666;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+}
+
+.stat-item {
+    font-size: 0.9em;
+    padding: 2px 0;
+}
+</style>
+{% endblock %}

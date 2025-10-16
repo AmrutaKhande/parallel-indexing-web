@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Parallel Indexing System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="jumbotron bg-primary text-white p-5 rounded mb-4">
+            <h1 class="display-4"><i class="fas fa-database me-3"></i>Parallel Indexing System</h1>
+            <p class="lead">High-performance, thread-safe indexing system with B-Tree and Hash implementations</p>
+            <hr class="my-4">
+            <p>Visualize and interact with parallel data structures in real-time</p>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-success text-white">
+                <h4><i class="fas fa-tree me-2"></i>B-Tree Index</h4>
+            </div>
+            <div class="card-body">
+                <p class="card-text">Balanced tree structure ideal for range queries and ordered data.</p>
+                <ul>
+                    <li>O(log n) search, insert, delete operations</li>
+                    <li>Efficient range queries</li>
+                    <li>Self-balancing structure</li>
+                    <li>Fine-grained locking for parallelism</li>
+                </ul>
+                <a href="{{ url_for('btree_demo') }}" class="btn btn-success">Explore B-Tree</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-warning text-dark">
+                <h4><i class="fas fa-bolt me-2"></i>Hash Index</h4>
+            </div>
+            <div class="card-body">
+                <p class="card-text">Hash table implementation for fast key-value lookups.</p>
+                <ul>
+                    <li>O(1) average case operations</li>
+                    <li>Dynamic resizing</li>
+                    <li>Separate chaining collision resolution</li>
+                    <li>Bucket-level locking</li>
+                </ul>
+                <a href="{{ url_for('hash_demo') }}" class="btn btn-warning">Explore Hash Index</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h4><i class="fas fa-tachometer-alt me-2"></i>System Overview</h4>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 text-center">
+                        <div class="stat-card">
+                            <h3 id="total-indexes">0</h3>
+                            <p>Active Indexes</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="stat-card">
+                            <h3 id="total-operations">0</h3>
+                            <p>Total Operations</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="stat-card">
+                            <h3 id="total-inserts">0</h3>
+                            <p>Inserts</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="stat-card">
+                            <h3 id="total-reads">0</h3>
+                            <p>Reads</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h4><i class="fas fa-rocket me-2"></i>Quick Start</h4>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <h5>1. Create Index</h5>
+                        <p>Choose between B-Tree or Hash index types</p>
+                    </div>
+                    <div class="col-md-4">
+                        <h5>2. Perform Operations</h5>
+                        <p>Insert, search, delete, and range query data</p>
+                    </div>
+                    <div class="col-md-4">
+                        <h5>3. Visualize</h5>
+                        <p>See the internal structure and performance metrics</p>
+                    </div>
+                </div>
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('btree_demo') }}" class="btn btn-primary me-2">Start with B-Tree</a>
+                    <a href="{{ url_for('performance_demo') }}" class="btn btn-outline-primary">View Performance</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Load system overview statistics
+    function loadSystemOverview() {
+        fetch('/api/index/list')
+            .then(response => response.json())
+            .then(data => {
+                let totalInserts = 0;
+                let totalReads = 0;
+                let totalOperations = 0;
+                
+                Object.values(data.stats).forEach(stats => {
+                    totalInserts += stats.inserts || 0;
+                    totalReads += stats.reads || 0;
+                    totalOperations += (stats.inserts || 0) + (stats.reads || 0) + 
+                                      (stats.updates || 0) + (stats.deletes || 0);
+                });
+                
+                document.getElementById('total-indexes').textContent = data.indexes.length;
+                document.getElementById('total-operations').textContent = totalOperations;
+                document.getElementById('total-inserts').textContent = totalInserts;
+                document.getElementById('total-reads').textContent = totalReads;
+            })
+            .catch(error => console.error('Error loading system overview:', error));
+    }
+    
+    // Load overview on page load
+    document.addEventListener('DOMContentLoaded', loadSystemOverview);
+</script>
+{% endblock %}
